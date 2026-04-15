@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Абай жолы - Философиялық Симюлятор</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #020408;
+            font-family: 'Courier New', Courier, monospace;
+            user-select: none;
+            color: #e0ffff;
+        }
+
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+        }
+
+        /* ҮСТІҢГІ ТАҚЫРЫП - ГРАДИЕНТПЕН */
+        .top-edge-title {
+            position: absolute;
+            top: 25px;
+            left: 30px;
+            font-size: 2rem;
+            font-weight: bold;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            z-index: 30;
+            pointer-events: none;
+            /* Градиентті мәтін */
+            background: linear-gradient(45deg, #00ffff, #ff00ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            /* Көлеңке (shadow) градиентпен үйлесу үшін аздап өзгертілді */
+            filter: drop-shadow(0 0 8px rgba(255, 0, 255, 0.4)) drop-shadow(0 0 15px rgba(0, 255, 255, 0.4));
+        }
+
+        /* ТӨМЕНГІ ЖҮГІРТПЕ ЖОЛ (ТИТР) */
+        .ticker-wrap {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            overflow: hidden;
+            height: 40px;
+            background-color: rgba(0, 40, 60, 0.8);
+            border-top: 1px solid #00ffff;
+            z-index: 30;
+            box-sizing: border-box;
+            pointer-events: none;
+        }
+
+        .ticker {
+            display: inline-block;
+            white-space: nowrap;
+            padding-right: 100%;
+            box-sizing: content-box;
+            animation-iteration-count: infinite;
+            animation-timing-function: linear;
+            animation-name: tickerAnim;
+            animation-duration: 30s;
+        }
+
+        .ticker-item {
+            display: inline-block;
+            padding: 0 2rem;
+            font-size: 1rem;
+            color: #ccffea;
+            line-height: 40px;
+        }
+
+        @keyframes tickerAnim {
+            0% { transform: translate3d(100vw, 0, 0); }
+            100% { transform: translate3d(-100%, 0, 0); }
+        }
+
+        /* Абай портреті */
+        .abay-portrait {
+            position: absolute;
+            bottom: -5%;
+            left: 2%;
+            height: 85vh;
+            max-height: 900px;
+            object-fit: contain;
+            z-index: 5;
+            pointer-events: none;
+            transition: all 1s ease;
+            opacity: 0.3;
+            filter: grayscale(100%) contrast(1.2) brightness(0.8) sepia(50%) hue-rotate(180deg);
+            mix-blend-mode: screen;
+            -webkit-mask-image: linear-gradient(to top, rgba(0,0,0,0) 0%, rgba(0,0,0,0.8) 30%, rgba(0,0,0,1) 100%);
+            mask-image: linear-gradient(to top, rgba(0,0,0,0) 0%, rgba(0,0,0,0.8) 30%, rgba(0,0,0,1) 100%);
+        }
+
+        .abay-portrait.level-1 { opacity: 0.5; filter: grayscale(80%) contrast(1.3) brightness(1.1) sepia(80%) hue-rotate(150deg) drop-shadow(0 0 10px rgba(0, 255, 255, 0.2)); }
+        .abay-portrait.level-2 { opacity: 0.7; filter: grayscale(50%) contrast(1.5) brightness(1.3) sepia(100%) hue-rotate(130deg) drop-shadow(0 0 20px rgba(0, 255, 255, 0.5)); }
+        .abay-portrait.level-3 { opacity: 0.9; filter: grayscale(20%) contrast(1.7) brightness(1.5) sepia(100%) hue-rotate(110deg) drop-shadow(0 0 35px rgba(0, 255, 255, 0.8)); animation: float 4s infinite ease-in-out; }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-15px); }
+        }
+
+        .scanlines {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.2) 50%);
+            background-size: 100% 4px;
+            z-index: 15;
+            pointer-events: none;
+            opacity: 0.4;
+        }
+
+        /* Тапсырма панелі */
+        .task-panel {
+            position: absolute;
+            top: 50%;
+            right: 3%;
+            transform: translateY(-50%);
+            width: 400px;
+            max-width: 90%;
+            background: rgba(4, 15, 25, 0.85);
+            border: 1px solid #00ffff;
+            border-radius: 8px;
+            padding: 25px;
+            z-index: 20;
+            box-shadow: 0 0 30px rgba(0, 255, 255, 0.15), inset 0 0 20px rgba(0, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            display: none;
+            flex-direction: column;
+            border-left: 5px solid #00ffff;
+            transition: all 0.3s;
+        }
+
+        .task-panel.active {
+            display: flex;
+            animation: slideInRight 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+        }
+
+        @keyframes slideInRight {
+            0% { opacity: 0; transform: translateY(-50%) translateX(50px); }
+            100% { opacity: 1; transform: translateY(-50%) translateX(0); }
+        }
+
+        .panel-header {
+            font-size: 1.1rem;
+            color: #00ffff;
+            margin-bottom: 15px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            border-bottom: 1px dashed rgba(0, 255, 255, 0.4);
+            padding-bottom: 8px;
+            display: flex;
+            align-items: center;
+        }
+        
+        .panel-header::before {
+            content: '>';
+            margin-right: 10px;
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+        .quote-box {
+            font-size: 1.05rem;
+            line-height: 1.6;
+            margin-bottom: 20px;
+            font-style: italic;
+            color: #b0e0e6;
+            min-height: 60px;
+        }
+
+        .instruction-text {
+            color: #ffaa00;
+            font-size: 0.9rem;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+
+        .user-input {
+            width: 100%;
+            background: rgba(0, 40, 60, 0.4);
+            border: 1px solid rgba(0, 255, 255, 0.3);
+            color: #fff;
+            padding: 12px;
+            font-family: inherit;
+            font-size: 1rem;
+            border-radius: 4px;
+            resize: vertical;
+            min-height: 80px;
+            outline: none;
+            transition: border-color 0.3s, box-shadow 0.3s;
+            pointer-events: auto;
+        }
+
+        .user-input:focus {
+            border-color: #00ffff;
+            box-shadow: 0 0 10px rgba(0, 255, 255, 0.3);
+        }
+
+        .submit-btn {
+            margin-top: 15px;
+            background: transparent;
+            color: #00ffff;
+            border: 1px solid #00ffff;
+            padding: 10px 20px;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: bold;
+            transition: all 0.3s;
+            pointer-events: auto;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .submit-btn:hover {
+            background: rgba(0, 255, 255, 0.2);
+            box-shadow: 0 0 15px rgba(0, 255, 255, 0.5);
+        }
+
+        .notification {
+            position: absolute;
+            top: 40%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 255, 100, 0.2);
+            border: 1px solid #00ff66;
+            color: #00ff66;
+            padding: 20px 40px;
+            border-radius: 5px;
+            font-size: 1.2rem;
+            z-index: 40;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+            box-shadow: 0 0 20px rgba(0, 255, 100, 0.4);
+            text-align: center;
+        }
+        
+        .notification.show {
+            opacity: 1;
+            animation: popUp 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes popUp {
+            0% { transform: translate(-50%, -20px) scale(0.8); }
+            100% { transform: translate(-50%, -50%) scale(1); }
+        }
+
+        .progress-container {
+            position: absolute;
+            top: 30px;
+            right: 30px;
+            width: 300px;
+            z-index: 20;
+            text-align: right;
+            pointer-events: none;
+        }
+
+        .progress-text {
+            color: #00ffff;
+            font-size: 0.9rem;
+            margin-bottom: 5px;
+            letter-spacing: 1px;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: rgba(0, 255, 255, 0.1);
+            border: 1px solid rgba(0, 255, 255, 0.3);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: #00ffff;
+            box-shadow: 0 0 10px #00ffff;
+            transition: width 0.5s ease-out;
+        }
+
+        /* Жылы тілек үшін (Жүректі басқанда) */
+        .warm-wish-panel {
+            text-align: center;
+        }
+        
+        .warm-wish-text {
+            font-size: 1.2rem;
+            color: #ff3366;
+            font-style: italic;
+            line-height: 1.6;
+            margin-bottom: 20px;
+            text-shadow: 0 0 10px rgba(255, 51, 102, 0.5);
+        }
+
+        .close-wish-btn {
+            background: rgba(255, 51, 102, 0.2);
+            color: #ff3366;
+            border: 1px solid #ff3366;
+            padding: 10px 20px;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+
+        .close-wish-btn:hover {
+            background: rgba(255, 51, 102, 0.4);
+            box-shadow: 0 0 15px rgba(255, 51, 102, 0.5);
+        }
+
+        @media (max-width: 768px) {
+            .abay-portrait { opacity: 0.15; }
+            .top-edge-title {
+                top: 15px; left: 15px; font-size: 1.5rem;
+            }
+            .progress-container {
+                top: 15px; right: 15px; width: 150px;
+            }
+            .task-panel {
+                top: 55%; right: 50%; transform: translate(50%, -50%);
+                width: 95%; padding: 15px;
+            }
+            .task-panel.active {
+                animation: popUpMobile 0.4s forwards;
+            }
+            @keyframes popUpMobile {
+                0% { opacity: 0; transform: translate(50%, -30%); }
+                100% { opacity: 1; transform: translate(50%, -50%); }
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <img src="https://adebiportal.kz/storage/tmp/resize/authors/1200_0_9a092c56b344b668be791a0edfa540e6.jpg" alt="Абай Құнанбайұлы" id="abayImage" class="abay-portrait">
+    <div class="scanlines"></div>
+
+    <!-- ҮСТІҢГІ ТАҚЫРЫП -->
+    <div class="top-edge-title">ОЙЖАЛҒАС</div>
+
+    <!-- ТӨМЕНГІ ТИТР -->
+    <div class="ticker-wrap">
+        <div class="ticker">
+            <span class="ticker-item">✨ ОҚУШЫҒА НҰСҚАУЛЫҚ: Экранда қалқып жүрген сөздерді басыңыз. Шыққан Абайдың ойын оқып, төмендегі өріске өз толғанысыңызды немесе өлең жалғасын жазыңыз. Ескерту: Тым қысқа жауаптар қабылданбайды. Ойыңызды толық жеткізіңіз. ✨</span>
+        </div>
+    </div>
+
+    <div class="progress-container">
+        <div class="progress-text" id="progressText">РУХАНИ БАЙЛАНЫС: 0%</div>
+        <div class="progress-bar">
+            <div class="progress-fill" id="progressFill"></div>
+        </div>
+    </div>
+
+    <div id="canvas-container">
+        <canvas id="hologramCanvas"></canvas>
+    </div>
+
+    <!-- Тапсырма панелі -->
+    <div class="task-panel" id="taskPanel">
+        <div id="normalTaskContent">
+            <div class="panel-header" id="panelHeader">ДЕРЕК КӨЗІН ОҚУ...</div>
+            <div class="quote-box" id="quoteBox"></div>
+            <div class="instruction-text" id="instructionText"></div>
+            <textarea class="user-input" id="userInput" placeholder="Өз ойыңызды осында толық етіп жазыңыз..."></textarea>
+            <button class="submit-btn" id="submitBtn">✨ Ойды түйіндеу</button>
+        </div>
+        
+        <!-- Жүректі басқандағы жылы тілек -->
+        <div id="wishContent" style="display: none;" class="warm-wish-panel">
+            <div class="panel-header" style="justify-content: center; border-bottom: none;"><span style="color: #ff3366;">♥</span> ҰЛЫ МАХАББАТ <span style="color: #ff3366;">♥</span></div>
+            <div class="warm-wish-text" id="wishText"></div>
+            <button class="close-wish-btn" id="closeWishBtn">Жабу</button>
+        </div>
+    </div>
+
+    <!-- Ортадағы хабарлама блогы -->
+    <div class="notification" id="notificationBox"></div>
+
+    <script>
+        const canvas = document.getElementById('hologramCanvas');
+        const ctx = canvas.getContext('2d');
+        const taskPanel = document.getElementById('taskPanel');
+        const normalTaskContent = document.getElementById('normalTaskContent');
+        const wishContent = document.getElementById('wishContent');
+        const panelHeader = document.getElementById('panelHeader');
+        const quoteBox = document.getElementById('quoteBox');
+        const wishText = document.getElementById('wishText');
+        const instructionText = document.getElementById('instructionText');
+        const userInput = document.getElementById('userInput');
+        const submitBtn = document.getElementById('submitBtn');
+        const closeWishBtn = document.getElementById('closeWishBtn');
+        const notificationBox = document.getElementById('notificationBox');
+        const abayImage = document.getElementById('abayImage');
+        const progressFill = document.getElementById('progressFill');
+        const progressText = document.getElementById('progressText');
+
+        let width, height;
+        let particles = [];
+        let hearts = []; // Жүректер массиві
+        let completedWords = new Set();
+        let currentActiveWord = null;
+        let score = 0;
+        const totalWordsToComplete = 6; // +1 Жүрек үшін
+
+        // Дерекқор
+        const abayData = {
+            "Ой": { quote: "Ақыл, қайрат, жүректі бірдей ұста,\nСонда толық боласың елден бөлек.", type: "poem" },
+            "Ғылым": { quote: "Ғылым таппай мақтанба,\nОрын таппай баптанба...", type: "poem" },
+            "Ар": { quote: "Үш-ақ нәрсе адамның қасиеті: ыстық қайрат, нұрлы ақыл, жылы жүрек.", type: "prose" },
+            "Намыс": { quote: "Өзіңе сен, өзіңді алып шығар,\nЕңбегің мен ақылың екі жақтап.", type: "poem" },
+            "Білім": { quote: "Дүниенің кілті – білімде.\nБілімдіден шыққан сөз,\nТалаптыға болсын кез.", type: "poem" },
+            "Махаббат": { quote: "Махаббатсыз дүние бос,\nХайуанға оны қосыңдар.", type: "poem" },
+            "Сабыр": { quote: "Ашу – дұшпан, ақыл – дос,\nАқылыңа ақыл қос.", type: "poem" },
+            "Ақиқат": { quote: "Адам баласы адам баласынан ақыл, ғылым, ар, мінез деген нәрселермен озады.", type: "prose" },
+            // Жүректі басқанда шығатын арнайы сөз
+            "Адамзат": { quote: "Адамзаттың бәрін сүй бауырым деп,\nЖәне хақ жолы осы деп әділетті.", type: "poem" }
+        };
+
+        const wordsList = Object.keys(abayData).filter(w => w !== "Адамзат"); // Жүрек сөзі бөлек
+        let mouse = { x: -1000, y: -1000, radius: 80 };
+        let typewriterTimeout;
+
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        window.addEventListener('mousemove', (e) => {
+            mouse.x = e.clientX;
+            mouse.y = e.clientY;
+            checkHover();
+        });
+
+        window.addEventListener('click', (e) => {
+            if (e.target.closest('#taskPanel') || e.target.closest('.user-input')) return; 
+            handleClick(e);
+        });
+        
+        window.addEventListener('touchstart', (e) => {
+            if (e.target.closest('#taskPanel') || e.target.closest('.user-input')) return;
+            mouse.x = e.touches[0].clientX;
+            mouse.y = e.touches[0].clientY;
+            handleClick(e);
+        });
+
+        // --- ЛОКАЛДЫ ТЕКСЕРУ АЛГОРИТМІ (ОФФЛАЙН) ---
+        submitBtn.addEventListener('click', () => {
+            const text = userInput.value.trim();
+            
+            if(text.length > 20) {
+                showNotification("Жарайсыз! Ойыңыз өте орынды әрі терең.<br><span style='font-size: 0.6em; color: #00ffff;'>Абаймен байланыс күшейді.</span>", true);
+                completeTask(currentActiveWord);
+            } else {
+                showNotification("Ойланыңыз, әлі де оқыңыз.<br><span style='font-size: 0.7em; color: #ffaa00;'>Жауабыңыз тым қысқа, ойыңызды толықтырыңыз.</span>", false);
+            }
+        });
+
+        closeWishBtn.addEventListener('click', () => {
+            closeTaskPanel();
+        });
+        // ---------------------------------------------
+
+        function checkHover() {
+            let isHovering = false;
+            
+            // Сөздерді тексеру
+            for (let i = 0; i < particles.length; i++) {
+                let p = particles[i];
+                let distance = Math.hypot(mouse.x - p.x, mouse.y - p.y);
+                if (distance < p.size * 2 && p.alpha > 0.2) {
+                    isHovering = true;
+                    break;
+                }
+            }
+
+            // Жүректерді тексеру
+            if (!isHovering) {
+                for (let i = 0; i < hearts.length; i++) {
+                    let h = hearts[i];
+                    let distance = Math.hypot(mouse.x - h.x, mouse.y - h.y);
+                    if (distance < h.size * 1.5) {
+                        isHovering = true;
+                        break;
+                    }
+                }
+            }
+
+            canvas.style.cursor = isHovering ? 'pointer' : 'default';
+        }
+
+        function handleClick(e) {
+            let minDistance = 9999;
+            let clickedObject = null;
+            let isHeart = false;
+
+            // Жүректерді тексеру (Жүректі басу басымдыққа ие)
+            for (let i = 0; i < hearts.length; i++) {
+                let h = hearts[i];
+                let distance = Math.hypot(mouse.x - h.x, mouse.y - h.y);
+                if (distance < h.size * 2 && distance < minDistance) {
+                    minDistance = distance;
+                    clickedObject = h;
+                    isHeart = true;
+                }
+            }
+
+            // Сөздерді тексеру
+            if (!isHeart) {
+                for (let i = 0; i < particles.length; i++) {
+                    let p = particles[i];
+                    let distance = Math.hypot(mouse.x - p.x, mouse.y - p.y);
+                    
+                    if (distance < p.size * 2.5 && distance < minDistance && p.alpha > 0.2) {
+                        minDistance = distance;
+                        clickedObject = p;
+                    }
+                }
+            }
+
+            if (clickedObject) {
+                let wordToOpen = isHeart ? "Адамзат" : clickedObject.word;
+
+                if (completedWords.has(wordToOpen) && !isHeart) { // Жүректі қайта-қайта басуға болады
+                    showNotification("Бұл тақырыпты сіз меңгердіңіз.", true);
+                    return;
+                }
+                
+                openTaskPanel(wordToOpen);
+                
+                if (isHeart) {
+                    clickedObject.pulse = 1.5; // Басқанда жүрек дүрсілдейді
+                } else {
+                    clickedObject.size *= 1.5;
+                    clickedObject.targetAlpha = 1;
+                }
+            } else {
+                closeTaskPanel();
+            }
+        }
+
+        function openTaskPanel(word) {
+            currentActiveWord = word;
+            taskPanel.classList.add('active');
+            
+            if (word === "Адамзат") {
+                // Жүрек үшін тапсырма емес, тек тілек
+                normalTaskContent.style.display = "none";
+                wishContent.style.display = "block";
+                taskPanel.style.borderLeftColor = "#ff3366";
+                taskPanel.style.boxShadow = "0 0 30px rgba(255, 51, 102, 0.2), inset 0 0 20px rgba(255, 51, 102, 0.1)";
+                
+                clearTimeout(typewriterTimeout);
+                wishText.innerHTML = '';
+                const chars = abayData[word].quote.split('');
+                let i = 0;
+                function typeWriterWish() {
+                    if (i < chars.length) {
+                        if(chars[i] === '\n') wishText.innerHTML += '<br>';
+                        else wishText.innerHTML += chars[i];
+                        i++;
+                        typewriterTimeout = setTimeout(typeWriterWish, Math.random() * 20 + 10);
+                    }
+                }
+                typeWriterWish();
+
+            } else {
+                // Қалыпты тапсырма
+                normalTaskContent.style.display = "block";
+                wishContent.style.display = "none";
+                panelHeader.innerText = `ТАҚЫРЫП: [ ${word} ]`;
+                taskPanel.style.borderLeftColor = "#00ffff";
+                taskPanel.style.boxShadow = "0 0 30px rgba(0, 255, 255, 0.15), inset 0 0 20px rgba(0, 255, 255, 0.05)";
+
+                quoteBox.innerHTML = '';
+                userInput.value = '';
+                
+                const data = abayData[word];
+                
+                if (data.type === 'poem') {
+                    instructionText.innerText = ">> ТАПСЫРМА: Өлеңнің жалғасын есіңізге түсіріп, әрі қарай кемінде 1-2 жол жазыңыз немесе мағынасын түсіндіріңіз.";
+                } else {
+                    instructionText.innerText = ">> ТАПСЫРМА: Абайдың бұл ойы қазіргі заманда қаншалықты өзекті? Өз ойыңызды, толғанысыңызды жазыңыз.";
+                }
+
+                clearTimeout(typewriterTimeout);
+                let i = 0;
+                const chars = data.quote.split('');
+
+                function typeWriter() {
+                    if (i < chars.length) {
+                        if(chars[i] === '\n') quoteBox.innerHTML += '<br>';
+                        else quoteBox.innerHTML += chars[i];
+                        i++;
+                        typewriterTimeout = setTimeout(typeWriter, Math.random() * 20 + 10);
+                    }
+                }
+                typeWriter();
+            }
+        }
+
+        function closeTaskPanel() {
+            taskPanel.classList.remove('active');
+            currentActiveWord = null;
+        }
+
+        function completeTask(word) {
+            completedWords.add(word);
+            score++;
+            
+            let progressPercentage = Math.min(100, (score / totalWordsToComplete) * 100);
+            progressFill.style.width = `${progressPercentage}%`;
+            progressText.innerText = `РУХАНИ БАЙЛАНЫС: ${Math.floor(progressPercentage)}%`;
+
+            updatePortraitGlow(score);
+
+            if (word === "Адамзат") {
+                // Жүрек басылғанда прогресс қосылмайды (ол тек тілек)
+            } else {
+                particles.forEach(p => {
+                    if(p.word === word) {
+                        p.isCompleted = true;
+                        p.hue = 150; // Изумруд түсі
+                    }
+                });
+            }
+
+            closeTaskPanel();
+        }
+
+        function updatePortraitGlow(score) {
+            abayImage.className = 'abay-portrait';
+            if (score >= 1 && score < 3) abayImage.classList.add('level-1');
+            if (score >= 3 && score < 5) abayImage.classList.add('level-2');
+            if (score >= 5) abayImage.classList.add('level-3');
+        }
+
+        let notificationTimeout;
+        function showNotification(msg, isSuccess) {
+            clearTimeout(notificationTimeout);
+            notificationBox.innerHTML = msg;
+            
+            if(isSuccess) {
+                notificationBox.style.background = 'rgba(0, 255, 100, 0.2)';
+                notificationBox.style.borderColor = '#00ff66';
+                notificationBox.style.color = '#00ff66';
+                notificationBox.style.boxShadow = '0 0 20px rgba(0, 255, 100, 0.4)';
+            } else {
+                notificationBox.style.background = 'rgba(255, 150, 0, 0.2)';
+                notificationBox.style.borderColor = '#ffaa00';
+                notificationBox.style.color = '#ffaa00';
+                notificationBox.style.boxShadow = '0 0 20px rgba(255, 150, 0, 0.4)';
+            }
+            
+            notificationBox.classList.add('show');
+            notificationTimeout = setTimeout(() => {
+                notificationBox.classList.remove('show');
+            }, 4000);
+        }
+
+        class Particle {
+            constructor() {
+                this.word = wordsList[Math.floor(Math.random() * wordsList.length)];
+                this.reset();
+                this.y = Math.random() * height;
+                this.isCompleted = false;
+            }
+
+            reset() {
+                this.word = wordsList[Math.floor(Math.random() * wordsList.length)];
+                this.isCompleted = completedWords.has(this.word);
+
+                this.x = width / 2 + (Math.random() - 0.5) * 500; 
+                this.y = height + 50;
+                this.z = Math.random() * 2 + 0.5;
+                
+                // Сөздердің көлемі үлкейтілді
+                this.baseSize = (Math.random() * 15 + 18);
+                this.size = this.baseSize * this.z;
+                
+                this.vx = (Math.random() - 0.5) * 0.8;
+                this.vy = (Math.random() * -1.0) - 0.2; 
+                
+                if(this.isCompleted) {
+                    this.hue = 150; 
+                } else {
+                    const hues = [190, 200, 210]; // Тек көгілдір/көк реңктер
+                    this.hue = hues[Math.floor(Math.random() * hues.length)];
+                }
+                
+                this.originalHue = this.hue;
+                this.alpha = 0;
+                this.targetAlpha = Math.random() * 0.5 + 0.3;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+
+                // --- 1. СӨЗДЕРДІҢ БІР-БІРІН БАСЫП КЕТПЕУІ (Collision Avoidance) ---
+                for (let i = 0; i < particles.length; i++) {
+                    let other = particles[i];
+                    if (this === other) continue;
+                    
+                    let dx = this.x - other.x;
+                    let dy = this.y - other.y;
+                    let dist = Math.hypot(dx, dy);
+                    let minDist = 90 * this.z; 
+                    
+                    if (dist < minDist && dist > 0) {
+                        this.x += (dx / dist) * 1.5;
+                        this.y += (dy / dist) * 1.5;
+                    }
+                }
+                
+                // Жүректерден қашу
+                for (let i = 0; i < hearts.length; i++) {
+                    let h = hearts[i];
+                    let dx = this.x - h.x;
+                    let dy = this.y - h.y;
+                    let dist = Math.hypot(dx, dy);
+                    let minDist = (60 * this.z) + h.size;
+                    
+                    if (dist < minDist && dist > 0) {
+                        this.x += (dx / dist) * 2;
+                        this.y += (dy / dist) * 2;
+                    }
+                }
+                // -------------------------------------------------------------------
+
+                if (this.alpha < this.targetAlpha) this.alpha += 0.005;
+                
+                if (this.hue !== this.originalHue && !this.isCompleted) {
+                    this.hue += 2;
+                    this.size *= 0.99;
+                    if(this.size < this.baseSize * this.z) this.size = this.baseSize * this.z;
+                }
+
+                if (this.y < -50 || this.x < -100 || this.x > width + 100) {
+                    this.reset();
+                }
+
+                let mDx = mouse.x - this.x;
+                let mDy = mouse.y - this.y;
+                let mDist = Math.hypot(mDx, mDy);
+
+                if (mDist < mouse.radius && !this.isCompleted) {
+                    const force = (mouse.radius - mDist) / mouse.radius;
+                    this.x -= (mDx / mDist) * force * 2;
+                    this.y -= (mDy / mDist) * force * 2;
+                }
+            }
+
+            draw() {
+                ctx.save();
+                ctx.font = `bold ${this.size}px 'Courier New', monospace`;
+                
+                if (this.isCompleted) {
+                    ctx.fillStyle = `hsla(${this.hue}, 100%, 70%, ${this.alpha})`;
+                    ctx.shadowColor = `hsla(${this.hue}, 100%, 50%, ${this.alpha})`;
+                } else {
+                    // Қалыпты көгілдір сөздер (Градиент алынып тасталды)
+                    ctx.fillStyle = `hsla(${this.hue}, 100%, 80%, ${this.alpha})`;
+                    ctx.shadowColor = `hsla(${this.hue}, 100%, 50%, ${this.alpha})`;
+                }
+                
+                ctx.shadowBlur = this.isCompleted ? 20 : 10;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(this.word, this.x, this.y);
+                
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, 1.5 * this.z, 0, Math.PI * 2);
+                ctx.fillStyle = `hsla(${this.hue}, 100%, 100%, ${this.alpha})`;
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // --- ҚЫЗЫЛ ЖҮРЕК ОБРАЗЫ ---
+        class Heart {
+            constructor() {
+                this.x = width * 0.2 + Math.random() * (width * 0.6); 
+                this.y = height + 100 + Math.random() * 200;
+                this.size = 25 + Math.random() * 15;
+                this.vx = (Math.random() - 0.5) * 1.5;
+                this.vy = (Math.random() * -1.5) - 0.5;
+                this.pulse = 1; 
+                this.pulseDir = 0.02;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+
+                this.pulse += this.pulseDir;
+                if (this.pulse > 1.2 || this.pulse < 0.9) {
+                    this.pulseDir *= -1;
+                }
+
+                if (this.y < -100 || this.x < -100 || this.x > width + 100) {
+                    this.y = height + 100;
+                    this.x = width * 0.2 + Math.random() * (width * 0.6);
+                }
+            }
+
+            draw(ctx) {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                
+                let currentSize = this.size * this.pulse;
+
+                // Қып-қызыл түс
+                ctx.shadowColor = `rgba(255, 0, 50, 0.8)`;
+                ctx.fillStyle = `#ff0033`;
+
+                ctx.shadowBlur = 20;
+
+                ctx.beginPath();
+                ctx.moveTo(0, currentSize / 4);
+                ctx.bezierCurveTo(currentSize / 2, -currentSize / 2, currentSize * 1.5, currentSize / 3, 0, currentSize);
+                ctx.bezierCurveTo(-currentSize * 1.5, currentSize / 3, -currentSize / 2, -currentSize / 2, 0, currentSize / 4);
+                ctx.fill();
+
+                ctx.restore();
+            }
+        }
+
+        function init() {
+            particles = [];
+            for (let i = 0; i < 35; i++) { 
+                particles.push(new Particle());
+            }
+
+            hearts = [];
+            // Экранда тек 2 жүрек болады
+            for (let i = 0; i < 2; i++) {
+                hearts.push(new Heart());
+            }
+        }
+
+        function connectParticles() {
+            for (let a = 0; a < particles.length; a++) {
+                for (let b = a; b < particles.length; b++) {
+                    let dx = particles[a].x - particles[b].x;
+                    let dy = particles[a].y - particles[b].y;
+                    let distance = Math.hypot(dx, dy);
+
+                    if (distance < 180) {
+                        let opacity = (1 - (distance / 180)) * 0.5;
+                        
+                        ctx.save();
+                        ctx.shadowBlur = 15;
+                        ctx.lineWidth = 1.5;
+
+                        // Тек көгілдір және жасыл (орындалғанда) сызықтар
+                        if(particles[a].isCompleted && particles[b].isCompleted) {
+                            ctx.strokeStyle = `rgba(0, 255, 100, ${opacity})`;
+                            ctx.shadowColor = `rgba(0, 255, 100, 0.8)`;
+                        } else {
+                            ctx.strokeStyle = `rgba(0, 255, 255, ${opacity})`;
+                            ctx.shadowColor = `rgba(0, 255, 255, 0.8)`;
+                        }
+                        
+                        ctx.beginPath();
+                        ctx.moveTo(particles[a].x, particles[a].y);
+                        ctx.lineTo(particles[b].x, particles[b].y);
+                        ctx.stroke();
+                        ctx.restore();
+                    }
+                }
+            }
+        }
+
+        function animate() {
+            ctx.fillStyle = 'rgba(2, 4, 8, 0.6)';
+            ctx.fillRect(0, 0, width, height);
+
+            connectParticles();
+
+            // Жүректерді жаңарту және салу
+            hearts.forEach(h => {
+                h.update();
+                h.draw(ctx);
+            });
+
+            particles.forEach(particle => {
+                particle.update();
+                particle.draw();
+            });
+
+            requestAnimationFrame(animate);
+        }
+
+        init();
+        animate();
+    </script>
+</body>
+</html>
